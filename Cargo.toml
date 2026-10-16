@@ -1,0 +1,11 @@
+[package]
+name = "mmio-bench"
+version = "0.1.0"
+edition = "2024"
+
+[workspace]
+members = ["common"]
+
+[dependencies]
+r-efi = "7.1.0"
+common = { path = "./common" }
