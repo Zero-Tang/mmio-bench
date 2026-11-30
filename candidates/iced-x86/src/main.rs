@@ -43,6 +43,9 @@ extern "efiapi" fn efi_main(image_handle: Handle, system_table: *mut SystemTable
 		efi_init(image_handle, system_table);
 		install_protocol(&raw mut MMIO_BENCHMARK_PROTOCOL, &raw mut MMIO_BENCHMARK_HANDLE)
 	};
-	println!("Protocol Installation Status: {status}");
+	if status != Status::SUCCESS
+	{
+		println!("Failed to install protocol! Status: {status}");
+	}
 	Status::SUCCESS
 }
