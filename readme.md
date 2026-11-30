@@ -18,8 +18,10 @@ A valid candidate for benchmarking must satisfy the following requirements:
 - `iced-x86` (`bench-iced-x86`)
 - `fadec` (`bench-fadec`)
 - `zydis` (`bench-zydis`)
+- `distorm` (`bench-distorm`)
+- `bddisasm` (`bench-bddisasm`)
 
-The fadec and Zydis candidates use Git submodules and generate Rust bindings with bindgen at build time. Initialize all submodules; building requires Python 3 for fadec, libclang for bindgen, and Clang/LLVM (`clang` and `llvm-ar`) for their UEFI C libraries:
+The fadec, Zydis, distorm, and bddisasm candidates use Git submodules and generate Rust bindings with bindgen at build time. Initialize all submodules; building requires Python 3 for fadec, libclang for bindgen, and Clang/LLVM (`clang` and `llvm-ar`) for their UEFI C libraries:
 
 ```sh
 git submodule update --init --recursive

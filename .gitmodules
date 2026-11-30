@@ -4,3 +4,6 @@
 [submodule "candidates/zydis/zydis"]
 	path = candidates/zydis/zydis
 	url = https://github.com/zyantific/zydis.git
+[submodule "candidates/distorm/distorm"]
+	path = candidates/distorm/distorm
+	url = https://github.com/gdabah/distorm.git

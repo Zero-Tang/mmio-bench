@@ -369,7 +369,15 @@ extern "efiapi" fn efi_main(image_handle: Handle, system_table: *mut SystemTable
 	println!("Generated {} bytes of MMIO instructions.", ins_buff.len());
 	// Load and start decoder drivers.
 	let start_image = unsafe { (*BS_TABLE.load(Ordering::Relaxed)).start_image };
-	for driver_path in ["\\yaxpeax.efi", "\\iced-x86.efi", "\\fadec.efi", "\\zydis.efi"]
+	const DRIVER_PATHS: &[&str] =
+		&[
+			"\\yaxpeax.efi",
+			"\\iced-x86.efi",
+			"\\fadec.efi",
+			"\\zydis.efi",
+			"\\distorm.efi",
+		];
+	for driver_path in DRIVER_PATHS.iter().copied()
 	{
 		let Some(driver_handle) = load_driver(image_handle, driver_path)
 		else
