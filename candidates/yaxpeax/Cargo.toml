@@ -1,0 +1,16 @@
+[package]
+name = "bench-yaxpeax"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+r-efi = "*"
+common = { path = "../../common" }
+
+[dependencies.yaxpeax-arch]
+version = "*"
+default-features = false
+
+[dependencies.yaxpeax-x86]
+version = "2.2.0"
+default-features = false

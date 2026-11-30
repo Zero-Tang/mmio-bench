@@ -225,6 +225,61 @@ fn generate_instruction(random: u64) -> Result<Instruction, iced_x86::IcedError>
 	}
 }
 
+fn load_driver(source_image: Handle, file_path: &str) -> Option<Handle>
+{
+	// Locate the loaded image protocol.
+	let loaded_image = unsafe { &*IMAGE_INFO.load(Ordering::Relaxed) };
+	// Get Device Path Root
+	let root_path: *mut device_path::Protocol = handle_protocol(loaded_image.device_handle, device_path::PROTOCOL_GUID).unwrap();
+	// Build Path.
+	let mut full_path_raw: Vec<u8> = Vec::new();
+	// Copy Root Device Path.
+	let mut cur_node = unsafe { &*root_path };
+	while cur_node.r#type != TYPE_END
+	{
+		let len = u16::from_ne_bytes(cur_node.length) as usize;
+		let p = &raw const *cur_node;
+		full_path_raw.extend_from_slice(unsafe { slice::from_raw_parts(p.cast(), len) });
+		cur_node = unsafe { &*p.byte_add(len) };
+	}
+	// Append File Path into Root Device Path.
+	let mut file_name_len: usize = 4;
+	full_path_raw.push(TYPE_MEDIA);
+	full_path_raw.push(Media::SUBTYPE_FILE_PATH);
+	full_path_raw.extend_from_slice(&0u16.to_ne_bytes());
+	for c in file_path.encode_utf16()
+	{
+		full_path_raw.extend_from_slice(&c.to_ne_bytes());
+		file_name_len += 2;
+	}
+	// Must be null-terminated.
+	full_path_raw.extend_from_slice(&0u16.to_ne_bytes());
+	file_name_len += 2;
+	// Set the size.
+	unsafe {
+		let fn_len: *mut u16 = full_path_raw.as_mut_ptr().byte_add(full_path_raw.len() - file_name_len).cast();
+		*fn_len.add(1) = file_name_len as u16;
+	}
+	// Terminate the file path.
+	full_path_raw.push(TYPE_END);
+	full_path_raw.push(End::SUBTYPE_ENTIRE);
+	full_path_raw.extend_from_slice(&4u16.to_ne_bytes());
+	unsafe {
+		let mut handle: MaybeUninit<Handle> = MaybeUninit::uninit();
+		let bs = &*BS_TABLE.load(Ordering::Relaxed);
+		let st = (bs.load_image)(Boolean::FALSE, source_image, full_path_raw.as_mut_ptr().cast(), null_mut(), 0, handle.as_mut_ptr());
+		if st.is_error()
+		{
+			println!("Failed to load image! Reason: {st}");
+			None
+		}
+		else
+		{
+			Some(handle.assume_init())
+		}
+	}
+}
+
 #[unsafe(no_mangle)]
 extern "efiapi" fn efi_main(image_handle: Handle, system_table: *mut SystemTable) -> Status
 {
@@ -272,5 +327,13 @@ extern "efiapi" fn efi_main(image_handle: Handle, system_table: *mut SystemTable
 	}
 	let ins_buff = encoder.take_buffer();
 	println!("Generated {} bytes of MMIO instructions.", ins_buff.len());
+	// Load all decoder drivers.
+	let start_image = unsafe { (*BS_TABLE.load(Ordering::Relaxed)).start_image };
+	let x=load_driver(image_handle,"\\yaxpeax.efi");
+	unsafe
+	{
+		start_image(x.unwrap(),null_mut(),null_mut());
+	}
+	println!("yaxpeax load handle: {x:?}");
 	shutdown();
 }

@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [workspace]
-members = ["common"]
+members = ["candidates/yaxpeax","common"]
 
 [dependencies]
 r-efi = "7.1.0"
