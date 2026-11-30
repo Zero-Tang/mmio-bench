@@ -65,7 +65,7 @@ struct DecodedInstruction
 }
 
 macro_rules! decode_mode {
-	($function:ident, $mode:ident) => {
+	($function:ident, $mode:ident $(, $wide_immediate:pat => $wide_immediate_kind:expr)?) => {
 		fn $function(bytes: &[u8]) -> Option<DecodedInstruction>
 		{
 			use yaxpeax_x86::$mode::{InstDecoder, Opcode, Operand};
@@ -136,6 +136,7 @@ macro_rules! decode_mode {
 					Operand::ImmediateI8 { .. } | Operand::ImmediateU8 { .. } => OperandKind::Immediate { width: 1 },
 					Operand::ImmediateI16 { .. } | Operand::ImmediateU16 { .. } => OperandKind::Immediate { width: 2 },
 					Operand::ImmediateI32 { .. } | Operand::ImmediateU32 { .. } => OperandKind::Immediate { width: 4 },
+					$($wide_immediate => $wide_immediate_kind,)?
 					_ if memory_width != 0 => OperandKind::Memory,
 					_ => OperandKind::Other,
 				};
@@ -148,7 +149,12 @@ macro_rules! decode_mode {
 
 decode_mode!(decode_16, real_mode);
 decode_mode!(decode_32, protected_mode);
-decode_mode!(decode_64, long_mode);
+// Long-mode imm32 operands on 64-bit memory instructions are exposed as 64-bit immediates.
+decode_mode!(
+	decode_64,
+	long_mode,
+	Operand::ImmediateI64 { .. } | Operand::ImmediateU64 { .. } => OperandKind::Immediate { width: 4 }
+);
 
 fn binary_group(operation: Operation) -> Option<u8>
 {

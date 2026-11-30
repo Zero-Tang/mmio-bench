@@ -252,6 +252,17 @@ pub struct MmioBenchmarkProtocol
 	pub decode_fn: unsafe extern "efiapi" fn(bench_item: *mut MmioBenchItem, insn: *const u8, len: usize),
 }
 
+impl MmioBenchmarkProtocol
+{
+	/// # Safety
+	/// If `name_len` is nonzero, `name` must be non-null and point to initialized bytes that remain readable and immutable for the returned reference's lifetime.
+	pub unsafe fn name(&self) -> Result<&str, core::str::Utf8Error>
+	{
+		let name = if self.name_len == 0 { &[] } else { unsafe { core::slice::from_raw_parts(self.name, self.name_len) } };
+		core::str::from_utf8(name)
+	}
+}
+
 unsafe impl Send for MmioBenchmarkProtocol {}
 unsafe impl Sync for MmioBenchmarkProtocol {}
 

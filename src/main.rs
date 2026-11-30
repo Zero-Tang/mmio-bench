@@ -4,10 +4,22 @@
 extern crate alloc;
 
 use alloc::vec::Vec;
-use common::{BS_TABLE, IMAGE_INFO, efi_init, handle_protocol, println, shutdown};
-use core::{arch::x86_64::{__cpuid, _rdrand64_step}, mem::MaybeUninit, ptr::null_mut, slice, sync::atomic::Ordering};
+use common::{
+	BS_TABLE, IMAGE_INFO, MMIO_BENCHMARK_PROTOCOL_GUID, MmioBenchItem, MmioBenchmarkProtocol, efi_init, handle_protocol, println,
+	shutdown,
+};
+use core::{
+	arch::x86_64::{__cpuid, _rdrand64_step},
+	mem::MaybeUninit,
+	ptr::null_mut,
+	slice,
+	sync::atomic::Ordering,
+};
 use iced_x86::{Code, Encoder, Instruction, MemoryOperand, Register};
-use r_efi::{efi::{Boolean, Handle, Status, SystemTable}, protocols::device_path::{self, End, Media, TYPE_END, TYPE_MEDIA}};
+use r_efi::{
+	efi::{BY_PROTOCOL, Boolean, Handle, Status, SystemTable},
+	protocols::device_path::{self, End, Media, TYPE_END, TYPE_MEDIA},
+};
 
 const INSTRUCTION_BUFFER_SIZE: usize = 1 << 24;
 const GENERATED_FORM_COUNT: usize = 177;
@@ -280,6 +292,26 @@ fn load_driver(source_image: Handle, file_path: &str) -> Option<Handle>
 	}
 }
 
+fn benchmark(protocol: &MmioBenchmarkProtocol, ins_buff: &[u8], instruction_lengths: &[u8]) -> usize
+{
+	let mut offset = 0;
+	let mut decoded_count = 0;
+	for &length in instruction_lengths
+	{
+		let length = length as usize;
+		let mut item = MmioBenchItem { rip: offset as u64, bitness: 64, insn_len: 0, mnemonic: 0, op_class: 0, op_index: 0 };
+		unsafe {
+			(protocol.decode_fn)(&mut item, ins_buff[offset..offset + length].as_ptr(), length);
+		}
+		if item.insn_len != 0
+		{
+			decoded_count += 1;
+		}
+		offset += length;
+	}
+	decoded_count
+}
+
 #[unsafe(no_mangle)]
 extern "efiapi" fn efi_main(image_handle: Handle, system_table: *mut SystemTable) -> Status
 {
@@ -297,6 +329,7 @@ extern "efiapi" fn efi_main(image_handle: Handle, system_table: *mut SystemTable
 	let ins_buff: Vec<u8> = Vec::with_capacity(INSTRUCTION_BUFFER_SIZE);
 	let mut encoder = Encoder::new(64);
 	encoder.set_buffer(ins_buff);
+	let mut instruction_lengths = Vec::new();
 	let mut encoded_len = 0;
 	while encoded_len + 15 <= INSTRUCTION_BUFFER_SIZE
 	{
@@ -317,7 +350,11 @@ extern "efiapi" fn efi_main(image_handle: Handle, system_table: *mut SystemTable
 		};
 		match encoder.encode(&instruction, encoded_len as u64)
 		{
-			Ok(length) => encoded_len += length,
+			Ok(length) =>
+			{
+				encoded_len += length;
+				instruction_lengths.push(length as u8);
+			}
 			Err(error) =>
 			{
 				println!("Failed to encode instruction: {:?}", error);
@@ -327,13 +364,82 @@ extern "efiapi" fn efi_main(image_handle: Handle, system_table: *mut SystemTable
 	}
 	let ins_buff = encoder.take_buffer();
 	println!("Generated {} bytes of MMIO instructions.", ins_buff.len());
-	// Load all decoder drivers.
+	// Load and start the yaxpeax decoder driver.
 	let start_image = unsafe { (*BS_TABLE.load(Ordering::Relaxed)).start_image };
-	let x=load_driver(image_handle,"\\yaxpeax.efi");
-	unsafe
+	let Some(driver_handle) = load_driver(image_handle, "\\yaxpeax.efi")
+	else
 	{
-		start_image(x.unwrap(),null_mut(),null_mut());
+		shutdown();
+	};
+	let start_status = unsafe { start_image(driver_handle, null_mut(), null_mut()) };
+	if start_status.is_error()
+	{
+		println!("Failed to start yaxpeax decoder driver: {start_status}");
+		shutdown();
 	}
-	println!("yaxpeax load handle: {x:?}");
+	// Find every installed benchmark protocol.
+	let mut protocol_guid = MMIO_BENCHMARK_PROTOCOL_GUID;
+	let mut protocol_handle_count = 0;
+	let mut protocol_handles: *mut Handle = null_mut();
+	let boot_services = unsafe { &*BS_TABLE.load(Ordering::Relaxed) };
+	let locate_status = unsafe {
+		(boot_services.locate_handle_buffer)(
+			BY_PROTOCOL,
+			&mut protocol_guid,
+			null_mut(),
+			&mut protocol_handle_count,
+			&mut protocol_handles,
+		)
+	};
+	if locate_status.is_error()
+	{
+		println!("Failed to locate benchmark protocols: {locate_status}");
+		shutdown();
+	}
+	if protocol_handle_count == 0 || protocol_handles.is_null()
+	{
+		println!("Protocol search returned no benchmark handles.");
+		shutdown();
+	}
+	let mut benchmark_protocols: Vec<*mut MmioBenchmarkProtocol> = Vec::with_capacity(protocol_handle_count);
+	for (index, handle) in unsafe { slice::from_raw_parts(protocol_handles, protocol_handle_count) }.iter().copied().enumerate()
+	{
+		match handle_protocol(handle, MMIO_BENCHMARK_PROTOCOL_GUID)
+		{
+			Ok(protocol) => benchmark_protocols.push(protocol),
+			Err(error) =>
+			{
+				let free_status = unsafe { (boot_services.free_pool)(protocol_handles.cast()) };
+				if free_status.is_error()
+				{
+					println!("Failed to free benchmark handle buffer: {free_status}");
+				}
+				println!("Failed to get benchmark protocol for handle {}: {error}", index);
+				shutdown();
+			}
+		}
+	}
+	let free_status = unsafe { (boot_services.free_pool)(protocol_handles.cast()) };
+	if free_status.is_error()
+	{
+		println!("Failed to free benchmark handle buffer: {free_status}");
+		shutdown();
+	}
+	let instruction_count = instruction_lengths.len();
+	for protocol in benchmark_protocols
+	{
+		let protocol = unsafe { &*protocol };
+		let name = match unsafe { protocol.name() }
+		{
+			Ok(name) => name,
+			Err(error) =>
+			{
+				println!("Benchmark protocol has an invalid UTF-8 name: {error}");
+				shutdown();
+			}
+		};
+		let decoded_count = benchmark(protocol, &ins_buff, &instruction_lengths);
+		println!("{} decoded {} of {} generated MMIO instructions.", name, decoded_count, instruction_count);
+	}
 	shutdown();
 }
