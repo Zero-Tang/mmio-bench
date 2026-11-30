@@ -17,8 +17,9 @@ A valid candidate for benchmarking must satisfy the following requirements:
 - `yaxpeax` (`bench-yaxpeax`)
 - `iced-x86` (`bench-iced-x86`)
 - `fadec` (`bench-fadec`)
+- `zydis` (`bench-zydis`)
 
-The fadec candidate uses a Git submodule and generates Rust bindings with bindgen at build time. Initialize its submodule and ensure Python 3 and libclang are available before building:
+The fadec and Zydis candidates use Git submodules and generate Rust bindings with bindgen at build time. Initialize all submodules; building requires Python 3 for fadec, libclang for bindgen, and Clang/LLVM (`clang` and `llvm-ar`) for their UEFI C libraries:
 
 ```sh
 git submodule update --init --recursive
