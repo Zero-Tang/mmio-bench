@@ -10,6 +10,7 @@ members = [
     "candidates/fadec",
     "candidates/zydis",
     "candidates/distorm",
+    "candidates/bddisasm",
     "common"
 ]
 

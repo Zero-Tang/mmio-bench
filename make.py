@@ -14,6 +14,7 @@ if __name__=="__main__":
     t1=time.time()
     build_env=os.environ.copy()
     build_env["DISTORM_CC"]="clang-cl"
+    build_env["BDDISASM_CC"]="clang-cl"
     exit_on_err(["cargo","build","--target","x86_64-unknown-uefi","--release",
                  "--package","mmio-bench",
                  "--package","bench-yaxpeax",
@@ -21,6 +22,7 @@ if __name__=="__main__":
                  "--package","bench-fadec",
                  "--package","bench-zydis",
                  "--package","bench-distorm",
+                 "--package","bench-bddisasm"
                  ], env=build_env)
     buff=b'\0'*1024
     file_name="bench.img"
@@ -38,5 +40,6 @@ if __name__=="__main__":
     exit_on_err(["mcopy","-i",file_name,os.path.join(out_dir,"bench-fadec.efi"),"::/fadec.efi"])
     exit_on_err(["mcopy","-i",file_name,os.path.join(out_dir,"bench-zydis.efi"),"::/zydis.efi"])
     exit_on_err(["mcopy","-i",file_name,os.path.join(out_dir,"bench-distorm.efi"),"::/distorm.efi"])
+    exit_on_err(["mcopy","-i",file_name,os.path.join(out_dir,"bench-bddisasm.efi"),"::/bddisasm.efi"])
     t2=time.time()
     print("{} seconds elapsed during compilation...".format(t2-t1))

@@ -376,6 +376,7 @@ extern "efiapi" fn efi_main(image_handle: Handle, system_table: *mut SystemTable
 			"\\fadec.efi",
 			"\\zydis.efi",
 			"\\distorm.efi",
+			"\\bddisasm.efi"
 		];
 	for driver_path in DRIVER_PATHS.iter().copied()
 	{

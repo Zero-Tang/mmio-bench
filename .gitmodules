@@ -7,3 +7,6 @@
 [submodule "candidates/distorm/distorm"]
 	path = candidates/distorm/distorm
 	url = https://github.com/gdabah/distorm.git
+[submodule "candidates/bddisasm/bddisasm"]
+	path = candidates/bddisasm/bddisasm
+	url = https://github.com/bitdefender/bddisasm.git
