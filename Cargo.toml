@@ -9,3 +9,8 @@ members = ["common"]
 [dependencies]
 r-efi = "7.1.0"
 common = { path = "./common" }
+
+[dependencies.iced-x86]
+version = "1.21.0"
+default-features = false
+features = ["encoder","decoder","instr_info","op_code_info","no_std"]

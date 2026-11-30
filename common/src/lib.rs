@@ -11,17 +11,249 @@ use core::{
 
 use alloc::{alloc::Global, vec::Vec};
 use r_efi::{
-	efi::{BOOT_SERVICES_DATA, BootServices, Handle, RESET_SHUTDOWN, RuntimeServices, Status, SystemTable},
-	protocols::simple_text_output,
+	efi::{BOOT_SERVICES_DATA, BootServices, Guid, Handle, NATIVE_INTERFACE, RESET_SHUTDOWN, RuntimeServices, Status, SystemTable},
+	protocols::{loaded_image, simple_text_output},
 };
 
 extern crate alloc;
 
+pub static IMAGE_INFO: AtomicPtr<loaded_image::Protocol> = AtomicPtr::new(null_mut());
 pub static STDOUT_PROTOCOL: AtomicPtr<simple_text_output::Protocol> = AtomicPtr::new(null_mut());
 pub static BS_TABLE: AtomicPtr<BootServices> = AtomicPtr::new(null_mut());
 pub static RT_TABLE: AtomicPtr<RuntimeServices> = AtomicPtr::new(null_mut());
 #[global_allocator]
 static UEFI_ALLOCATOR: UefiAllocator = UefiAllocator;
+
+pub const MMIO_BENCHMARK_PROTOCOL_GUID: Guid = Guid::from_bytes(b"\x0b\xb7@\x80\x06\x02D\xef\xb3o\x0b\x1apw\xf4\"");
+
+#[repr(C)]
+pub struct MmioBenchItem
+{
+	// The following fields are set before benchmarking.
+	pub rip: u64,
+	pub bitness: u8,
+	// The following fields are set by the decoder.
+	pub insn_len: u8, // Set to 0 if instruction is not known as MMIO.
+	pub mnemonic: u8,
+	pub op_class: u8,  // General-purpose register width in bytes; 0 if there is no explicit GPR operand.
+	pub op_index: u32, // yaxpeax register number for the explicit GPR operand; 0 if absent.
+}
+
+impl MmioBenchItem
+{
+	pub const MOV_R8_M8: u8 = 0;
+	pub const MOV_R16_M16: u8 = 1;
+	pub const MOV_R32_M32: u8 = 2;
+	pub const MOV_R64_M64: u8 = 3;
+	pub const MOV_M8_R8: u8 = 4;
+	pub const MOV_M16_R16: u8 = 5;
+	pub const MOV_M32_R32: u8 = 6;
+	pub const MOV_M64_R64: u8 = 7;
+	pub const MOV_M8_IMM8: u8 = 8;
+	pub const MOV_M16_IMM16: u8 = 9;
+	pub const MOV_M32_IMM32: u8 = 10;
+	pub const MOV_M64_IMM32: u8 = 11;
+
+	pub const MOVZX_R16_M8: u8 = 12;
+	pub const MOVZX_R32_M8: u8 = 13;
+	pub const MOVZX_R32_M16: u8 = 14;
+	pub const MOVZX_R64_M8: u8 = 15;
+	pub const MOVZX_R64_M16: u8 = 16;
+	pub const MOVSX_R16_M8: u8 = 17;
+	pub const MOVSX_R32_M8: u8 = 18;
+	pub const MOVSX_R32_M16: u8 = 19;
+	pub const MOVSX_R64_M8: u8 = 20;
+	pub const MOVSX_R64_M16: u8 = 21;
+	pub const MOVSXD_R64_M32: u8 = 22;
+
+	pub const XCHG_R8_M8: u8 = 23;
+	pub const XCHG_R16_M16: u8 = 24;
+	pub const XCHG_R32_M32: u8 = 25;
+	pub const XCHG_R64_M64: u8 = 26;
+	pub const XCHG_M8_R8: u8 = 27;
+	pub const XCHG_M16_R16: u8 = 28;
+	pub const XCHG_M32_R32: u8 = 29;
+	pub const XCHG_M64_R64: u8 = 30;
+
+	pub const CMPXCHG_M8_R8: u8 = 31;
+	pub const CMPXCHG_M16_R16: u8 = 32;
+	pub const CMPXCHG_M32_R32: u8 = 33;
+	pub const CMPXCHG_M64_R64: u8 = 34;
+	pub const CMPXCHG8B_M64: u8 = 35;
+	pub const CMPXCHG16B_M128: u8 = 36;
+
+	pub const ADD_R8_M8: u8 = 37;
+	pub const ADD_R16_M16: u8 = 38;
+	pub const ADD_R32_M32: u8 = 39;
+	pub const ADD_R64_M64: u8 = 40;
+	pub const ADD_M8_R8: u8 = 41;
+	pub const ADD_M16_R16: u8 = 42;
+	pub const ADD_M32_R32: u8 = 43;
+	pub const ADD_M64_R64: u8 = 44;
+	pub const ADD_M8_IMM8: u8 = 45;
+	pub const ADD_M16_IMM8: u8 = 46;
+	pub const ADD_M16_IMM16: u8 = 47;
+	pub const ADD_M32_IMM8: u8 = 48;
+	pub const ADD_M32_IMM32: u8 = 49;
+	pub const ADD_M64_IMM8: u8 = 50;
+	pub const ADD_M64_IMM32: u8 = 51;
+
+	pub const ADC_R8_M8: u8 = 52;
+	pub const ADC_R16_M16: u8 = 53;
+	pub const ADC_R32_M32: u8 = 54;
+	pub const ADC_R64_M64: u8 = 55;
+	pub const ADC_M8_R8: u8 = 56;
+	pub const ADC_M16_R16: u8 = 57;
+	pub const ADC_M32_R32: u8 = 58;
+	pub const ADC_M64_R64: u8 = 59;
+	pub const ADC_M8_IMM8: u8 = 60;
+	pub const ADC_M16_IMM8: u8 = 61;
+	pub const ADC_M16_IMM16: u8 = 62;
+	pub const ADC_M32_IMM8: u8 = 63;
+	pub const ADC_M32_IMM32: u8 = 64;
+	pub const ADC_M64_IMM8: u8 = 65;
+	pub const ADC_M64_IMM32: u8 = 66;
+
+	pub const SUB_R8_M8: u8 = 67;
+	pub const SUB_R16_M16: u8 = 68;
+	pub const SUB_R32_M32: u8 = 69;
+	pub const SUB_R64_M64: u8 = 70;
+	pub const SUB_M8_R8: u8 = 71;
+	pub const SUB_M16_R16: u8 = 72;
+	pub const SUB_M32_R32: u8 = 73;
+	pub const SUB_M64_R64: u8 = 74;
+	pub const SUB_M8_IMM8: u8 = 75;
+	pub const SUB_M16_IMM8: u8 = 76;
+	pub const SUB_M16_IMM16: u8 = 77;
+	pub const SUB_M32_IMM8: u8 = 78;
+	pub const SUB_M32_IMM32: u8 = 79;
+	pub const SUB_M64_IMM8: u8 = 80;
+	pub const SUB_M64_IMM32: u8 = 81;
+
+	pub const SBB_R8_M8: u8 = 82;
+	pub const SBB_R16_M16: u8 = 83;
+	pub const SBB_R32_M32: u8 = 84;
+	pub const SBB_R64_M64: u8 = 85;
+	pub const SBB_M8_R8: u8 = 86;
+	pub const SBB_M16_R16: u8 = 87;
+	pub const SBB_M32_R32: u8 = 88;
+	pub const SBB_M64_R64: u8 = 89;
+	pub const SBB_M8_IMM8: u8 = 90;
+	pub const SBB_M16_IMM8: u8 = 91;
+	pub const SBB_M16_IMM16: u8 = 92;
+	pub const SBB_M32_IMM8: u8 = 93;
+	pub const SBB_M32_IMM32: u8 = 94;
+	pub const SBB_M64_IMM8: u8 = 95;
+	pub const SBB_M64_IMM32: u8 = 96;
+
+	pub const AND_R8_M8: u8 = 97;
+	pub const AND_R16_M16: u8 = 98;
+	pub const AND_R32_M32: u8 = 99;
+	pub const AND_R64_M64: u8 = 100;
+	pub const AND_M8_R8: u8 = 101;
+	pub const AND_M16_R16: u8 = 102;
+	pub const AND_M32_R32: u8 = 103;
+	pub const AND_M64_R64: u8 = 104;
+	pub const AND_M8_IMM8: u8 = 105;
+	pub const AND_M16_IMM8: u8 = 106;
+	pub const AND_M16_IMM16: u8 = 107;
+	pub const AND_M32_IMM8: u8 = 108;
+	pub const AND_M32_IMM32: u8 = 109;
+	pub const AND_M64_IMM8: u8 = 110;
+	pub const AND_M64_IMM32: u8 = 111;
+
+	pub const OR_R8_M8: u8 = 112;
+	pub const OR_R16_M16: u8 = 113;
+	pub const OR_R32_M32: u8 = 114;
+	pub const OR_R64_M64: u8 = 115;
+	pub const OR_M8_R8: u8 = 116;
+	pub const OR_M16_R16: u8 = 117;
+	pub const OR_M32_R32: u8 = 118;
+	pub const OR_M64_R64: u8 = 119;
+	pub const OR_M8_IMM8: u8 = 120;
+	pub const OR_M16_IMM8: u8 = 121;
+	pub const OR_M16_IMM16: u8 = 122;
+	pub const OR_M32_IMM8: u8 = 123;
+	pub const OR_M32_IMM32: u8 = 124;
+	pub const OR_M64_IMM8: u8 = 125;
+	pub const OR_M64_IMM32: u8 = 126;
+
+	pub const XOR_R8_M8: u8 = 127;
+	pub const XOR_R16_M16: u8 = 128;
+	pub const XOR_R32_M32: u8 = 129;
+	pub const XOR_R64_M64: u8 = 130;
+	pub const XOR_M8_R8: u8 = 131;
+	pub const XOR_M16_R16: u8 = 132;
+	pub const XOR_M32_R32: u8 = 133;
+	pub const XOR_M64_R64: u8 = 134;
+	pub const XOR_M8_IMM8: u8 = 135;
+	pub const XOR_M16_IMM8: u8 = 136;
+	pub const XOR_M16_IMM16: u8 = 137;
+	pub const XOR_M32_IMM8: u8 = 138;
+	pub const XOR_M32_IMM32: u8 = 139;
+	pub const XOR_M64_IMM8: u8 = 140;
+	pub const XOR_M64_IMM32: u8 = 141;
+
+	pub const INC_M8: u8 = 142;
+	pub const INC_M16: u8 = 143;
+	pub const INC_M32: u8 = 144;
+	pub const INC_M64: u8 = 145;
+	pub const DEC_M8: u8 = 146;
+	pub const DEC_M16: u8 = 147;
+	pub const DEC_M32: u8 = 148;
+	pub const DEC_M64: u8 = 149;
+	pub const NEG_M8: u8 = 150;
+	pub const NEG_M16: u8 = 151;
+	pub const NEG_M32: u8 = 152;
+	pub const NEG_M64: u8 = 153;
+	pub const NOT_M8: u8 = 154;
+	pub const NOT_M16: u8 = 155;
+	pub const NOT_M32: u8 = 156;
+	pub const NOT_M64: u8 = 157;
+
+	pub const CMP_R8_M8: u8 = 158;
+	pub const CMP_R16_M16: u8 = 159;
+	pub const CMP_R32_M32: u8 = 160;
+	pub const CMP_R64_M64: u8 = 161;
+	pub const CMP_M8_R8: u8 = 162;
+	pub const CMP_M16_R16: u8 = 163;
+	pub const CMP_M32_R32: u8 = 164;
+	pub const CMP_M64_R64: u8 = 165;
+	pub const CMP_M8_IMM8: u8 = 166;
+	pub const CMP_M16_IMM8: u8 = 167;
+	pub const CMP_M16_IMM16: u8 = 168;
+	pub const CMP_M32_IMM8: u8 = 169;
+	pub const CMP_M32_IMM32: u8 = 170;
+	pub const CMP_M64_IMM8: u8 = 171;
+	pub const CMP_M64_IMM32: u8 = 172;
+
+	pub const TEST_R8_M8: u8 = 173;
+	pub const TEST_R16_M16: u8 = 174;
+	pub const TEST_R32_M32: u8 = 175;
+	pub const TEST_R64_M64: u8 = 176;
+	pub const TEST_M8_R8: u8 = 177;
+	pub const TEST_M16_R16: u8 = 178;
+	pub const TEST_M32_R32: u8 = 179;
+	pub const TEST_M64_R64: u8 = 180;
+	pub const TEST_M8_IMM8: u8 = 181;
+	pub const TEST_M16_IMM8: u8 = 182;
+	pub const TEST_M16_IMM16: u8 = 183;
+	pub const TEST_M32_IMM8: u8 = 184;
+	pub const TEST_M32_IMM32: u8 = 185;
+	pub const TEST_M64_IMM8: u8 = 186;
+	pub const TEST_M64_IMM32: u8 = 187;
+}
+
+#[repr(C)]
+pub struct MmioBenchmarkProtocol
+{
+	pub name: *const u8,
+	pub name_len: usize,
+	pub decode_fn: unsafe extern "efiapi" fn(bench_item: *mut MmioBenchItem, insn: *const u8, len: usize),
+}
+
+unsafe impl Send for MmioBenchmarkProtocol {}
+unsafe impl Sync for MmioBenchmarkProtocol {}
 
 struct UefiAllocator;
 
@@ -190,6 +422,23 @@ macro_rules! println
 	}
 }
 
+pub fn handle_protocol<T>(handle: Handle, mut guid: Guid) -> Result<*mut T, Status>
+{
+	let bs = unsafe { &*BS_TABLE.load(Ordering::Relaxed) };
+	let mut protocol: MaybeUninit<*mut T> = MaybeUninit::uninit();
+	let st = unsafe { (bs.handle_protocol)(handle, &raw mut guid, protocol.as_mut_ptr().cast()) };
+	if st.is_error() { Err(st) } else { Ok(unsafe { protocol.assume_init() }) }
+}
+
+pub unsafe fn install_protocol(protocol: *mut MmioBenchmarkProtocol, handle: *mut Handle) -> Status
+{
+	let mut guid = MMIO_BENCHMARK_PROTOCOL_GUID;
+	unsafe {
+		let bs = &*BS_TABLE.load(Ordering::Relaxed);
+		(bs.install_protocol_interface)(handle, &raw mut guid, NATIVE_INTERFACE, protocol.cast())
+	}
+}
+
 pub fn shutdown() -> !
 {
 	unsafe {
@@ -201,12 +450,13 @@ pub fn shutdown() -> !
 
 /// ## Safety
 /// You must ensure the arguments are directly from the UEFI Entry!
-pub unsafe fn efi_init(_image_handle: Handle, system_table: *mut SystemTable)
+pub unsafe fn efi_init(image_handle: Handle, system_table: *mut SystemTable)
 {
 	unsafe {
 		BS_TABLE.store((*system_table).boot_services, Ordering::Relaxed);
 		RT_TABLE.store((*system_table).runtime_services, Ordering::Relaxed);
 		STDOUT_PROTOCOL.store((*system_table).con_out, Ordering::Relaxed);
+		IMAGE_INFO.store(handle_protocol(image_handle, loaded_image::PROTOCOL_GUID).unwrap(), Ordering::Relaxed);
 	}
 }
 
