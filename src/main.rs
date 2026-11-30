@@ -3,6 +3,8 @@
 
 extern crate alloc;
 
+mod timer;
+
 use alloc::vec::Vec;
 use common::{
 	BS_TABLE, IMAGE_INFO, MMIO_BENCHMARK_PROTOCOL_GUID, MmioBenchItem, MmioBenchmarkProtocol, efi_init, handle_protocol, println,
@@ -20,6 +22,7 @@ use r_efi::{
 	efi::{BY_PROTOCOL, Boolean, Handle, Status, SystemTable},
 	protocols::device_path::{self, End, Media, TYPE_END, TYPE_MEDIA},
 };
+use timer::BenchmarkTimer;
 
 const INSTRUCTION_BUFFER_SIZE: usize = 1 << 24;
 const GENERATED_FORM_COUNT: usize = 177;
@@ -426,6 +429,15 @@ extern "efiapi" fn efi_main(image_handle: Handle, system_table: *mut SystemTable
 		shutdown();
 	}
 	let instruction_count = instruction_lengths.len();
+	let timer = match unsafe { BenchmarkTimer::new(&*system_table) }
+	{
+		Ok(timer) => timer,
+		Err(error) =>
+		{
+			println!("Failed to initialize HPET timer: {:?}", error);
+			shutdown();
+		}
+	};
 	for protocol in benchmark_protocols
 	{
 		let protocol = unsafe { &*protocol };
@@ -438,8 +450,22 @@ extern "efiapi" fn efi_main(image_handle: Handle, system_table: *mut SystemTable
 				shutdown();
 			}
 		};
+		let start = timer.now();
 		let decoded_count = benchmark(protocol, &ins_buff, &instruction_lengths);
-		println!("{} decoded {} of {} generated MMIO instructions.", name, decoded_count, instruction_count);
+		let Some(elapsed_nanoseconds) = timer.elapsed_nanoseconds(start, timer.now())
+		else
+		{
+			println!("HPET counter returned an out-of-range value.");
+			shutdown();
+		};
+		println!(
+			"{} decoded {} of {} generated MMIO instructions in {}.{:03} ms.",
+			name,
+			decoded_count,
+			instruction_count,
+			elapsed_nanoseconds / 1_000_000,
+			elapsed_nanoseconds / 1_000 % 1_000
+		);
 	}
 	shutdown();
 }
