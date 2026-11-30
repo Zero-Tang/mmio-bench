@@ -14,7 +14,8 @@ A valid candidate for benchmarking must satisfy the following requirements:
   + LibC dependency is tolerable if it is minimal.
 
 ## Candidates
-No candidates are currently available.
+- `yaxpeax` (`bench-yaxpeax`)
+- `iced-x86` (`bench-iced-x86`)
 
 ## Benchmarking
 The benchmarking process will be running in baremetal UEFI environment with interrupts disabled.

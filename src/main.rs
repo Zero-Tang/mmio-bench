@@ -367,18 +367,21 @@ extern "efiapi" fn efi_main(image_handle: Handle, system_table: *mut SystemTable
 	}
 	let ins_buff = encoder.take_buffer();
 	println!("Generated {} bytes of MMIO instructions.", ins_buff.len());
-	// Load and start the yaxpeax decoder driver.
+	// Load and start decoder drivers.
 	let start_image = unsafe { (*BS_TABLE.load(Ordering::Relaxed)).start_image };
-	let Some(driver_handle) = load_driver(image_handle, "\\yaxpeax.efi")
-	else
+	for driver_path in ["\\yaxpeax.efi", "\\iced-x86.efi"]
 	{
-		shutdown();
-	};
-	let start_status = unsafe { start_image(driver_handle, null_mut(), null_mut()) };
-	if start_status.is_error()
-	{
-		println!("Failed to start yaxpeax decoder driver: {start_status}");
-		shutdown();
+		let Some(driver_handle) = load_driver(image_handle, driver_path)
+		else
+		{
+			shutdown();
+		};
+		let start_status = unsafe { start_image(driver_handle, null_mut(), null_mut()) };
+		if start_status.is_error()
+		{
+			println!("Failed to start decoder driver {}: {start_status}", driver_path);
+			shutdown();
+		}
 	}
 	// Find every installed benchmark protocol.
 	let mut protocol_guid = MMIO_BENCHMARK_PROTOCOL_GUID;
