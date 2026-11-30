@@ -1,0 +1,3 @@
+[submodule "candidates/fadec/fadec"]
+	path = candidates/fadec/fadec
+	url = https://github.com/aengelke/fadec.git

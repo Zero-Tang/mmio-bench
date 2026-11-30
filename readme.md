@@ -16,6 +16,13 @@ A valid candidate for benchmarking must satisfy the following requirements:
 ## Candidates
 - `yaxpeax` (`bench-yaxpeax`)
 - `iced-x86` (`bench-iced-x86`)
+- `fadec` (`bench-fadec`)
+
+The fadec candidate uses a Git submodule and generates Rust bindings with bindgen at build time. Initialize its submodule and ensure Python 3 and libclang are available before building:
+
+```sh
+git submodule update --init --recursive
+```
 
 ## Benchmarking
 The benchmarking process will be running in baremetal UEFI environment with interrupts disabled.
