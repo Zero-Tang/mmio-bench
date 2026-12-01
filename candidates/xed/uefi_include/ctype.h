@@ -1,0 +1,4 @@
+#ifndef MMIO_BENCH_UEFI_CTYPE_H
+#define MMIO_BENCH_UEFI_CTYPE_H
+
+#endif

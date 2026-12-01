@@ -1,0 +1,13 @@
+[package]
+name = "bench-xed"
+version = "0.1.0"
+edition = "2024"
+build = "build.rs"
+
+[dependencies]
+r-efi = "7.1.0"
+common = { path = "../../common" }
+
+[build-dependencies]
+bindgen = "0.72.1"
+cc = "1.2.0"

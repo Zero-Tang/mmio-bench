@@ -15,6 +15,9 @@ if __name__=="__main__":
     build_env=os.environ.copy()
     build_env["DISTORM_CC"]="clang-cl"
     build_env["BDDISASM_CC"]="clang-cl"
+    build_env["XED_CC"]="clang-cl"
+    build_env["XED_AR"]="llvm-ar"
+    build_env["XED_PYTHON"]="python" if os.name=="nt" else "python3"
     exit_on_err(["cargo","build","--target","x86_64-unknown-uefi","--release",
                  "--package","mmio-bench",
                  "--package","bench-yaxpeax",
@@ -22,11 +25,12 @@ if __name__=="__main__":
                  "--package","bench-fadec",
                  "--package","bench-zydis",
                  "--package","bench-distorm",
-                 "--package","bench-bddisasm"
+                 "--package","bench-bddisasm",
+                 "--package","bench-xed"
                  ], env=build_env)
     buff=b'\0'*1024
     file_name="bench.img"
-    img_size_kb=2880
+    img_size_kb=16384
     with open(file_name,"wb") as f:
         for _ in range(img_size_kb):
             f.write(buff)
@@ -41,5 +45,6 @@ if __name__=="__main__":
     exit_on_err(["mcopy","-i",file_name,os.path.join(out_dir,"bench-zydis.efi"),"::/zydis.efi"])
     exit_on_err(["mcopy","-i",file_name,os.path.join(out_dir,"bench-distorm.efi"),"::/distorm.efi"])
     exit_on_err(["mcopy","-i",file_name,os.path.join(out_dir,"bench-bddisasm.efi"),"::/bddisasm.efi"])
+    exit_on_err(["mcopy","-i",file_name,os.path.join(out_dir,"bench-xed.efi"),"::/xed.efi"])
     t2=time.time()
     print("{} seconds elapsed during compilation...".format(t2-t1))

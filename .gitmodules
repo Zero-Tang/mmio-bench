@@ -10,3 +10,9 @@
 [submodule "candidates/bddisasm/bddisasm"]
 	path = candidates/bddisasm/bddisasm
 	url = https://github.com/bitdefender/bddisasm.git
+[submodule "candidates/xed/xed"]
+	path = candidates/xed/xed
+	url = https://github.com/intelxed/xed.git
+[submodule "candidates/xed/mbuild"]
+	path = candidates/xed/mbuild
+	url = https://github.com/intelxed/mbuild.git
