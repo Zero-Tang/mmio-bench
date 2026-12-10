@@ -11,6 +11,7 @@ members = [
     "candidates/zydis",
     "candidates/distorm",
     "candidates/bddisasm",
+    "candidates/capstone",
     "candidates/xed",
     "common"
 ]

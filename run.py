@@ -51,7 +51,8 @@ if __name__=="__main__":
         "-m","2G",
         "-nographic"
     ])
-    if subprocess.call(["mcopy","-i","bench.img","::/result.json","result.json"])==0:
+    # Never block on interactive prompts when extracting the result.
+    if subprocess.call(["mcopy","-i","bench.img","-o","::/result.json","result.json"],stdin=subprocess.DEVNULL)==0:
         with open("result.json","r") as f:
             results=json.load(f)
         print("Benchmark results extracted from bench.img:")

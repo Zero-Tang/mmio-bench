@@ -15,6 +15,7 @@ if __name__=="__main__":
     build_env=os.environ.copy()
     build_env["DISTORM_CC"]="clang-cl"
     build_env["BDDISASM_CC"]="clang-cl"
+    build_env["CAPSTONE_CC"]="clang-cl"
     build_env["XED_CC"]="clang-cl"
     build_env["XED_AR"]="llvm-ar"
     build_env["XED_PYTHON"]="python" if os.name=="nt" else "python3"
@@ -26,6 +27,7 @@ if __name__=="__main__":
                  "--package","bench-zydis",
                  "--package","bench-distorm",
                  "--package","bench-bddisasm",
+                 "--package","bench-capstone",
                  "--package","bench-xed"
                  ], env=build_env)
     buff=b'\0'*1024
@@ -45,6 +47,7 @@ if __name__=="__main__":
     exit_on_err(["mcopy","-i",file_name,os.path.join(out_dir,"bench-zydis.efi"),"::/zydis.efi"])
     exit_on_err(["mcopy","-i",file_name,os.path.join(out_dir,"bench-distorm.efi"),"::/distorm.efi"])
     exit_on_err(["mcopy","-i",file_name,os.path.join(out_dir,"bench-bddisasm.efi"),"::/bddisasm.efi"])
+    exit_on_err(["mcopy","-i",file_name,os.path.join(out_dir,"bench-capstone.efi"),"::/capstone.efi"])
     exit_on_err(["mcopy","-i",file_name,os.path.join(out_dir,"bench-xed.efi"),"::/xed.efi"])
     t2=time.time()
     print("{} seconds elapsed during compilation...".format(t2-t1))

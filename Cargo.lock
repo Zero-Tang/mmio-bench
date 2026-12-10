@@ -28,6 +28,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "bench-capstone"
+version = "0.1.0"
+dependencies = [
+ "bindgen",
+ "cc",
+ "common",
+ "r-efi",
+]
+
+[[package]]
 name = "bench-distorm"
 version = "0.1.0"
 dependencies = [

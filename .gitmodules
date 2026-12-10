@@ -16,3 +16,6 @@
 [submodule "candidates/xed/mbuild"]
 	path = candidates/xed/mbuild
 	url = https://github.com/intelxed/mbuild.git
+[submodule "candidates/capstone/capstone"]
+	path = candidates/capstone/capstone
+	url = https://github.com/capstone-engine/capstone.git

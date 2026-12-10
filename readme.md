@@ -20,9 +20,10 @@ A valid candidate for benchmarking must satisfy the following requirements:
 - `zydis` (`bench-zydis`)
 - `distorm` (`bench-distorm`)
 - `bddisasm` (`bench-bddisasm`)
+- `capstone` (`bench-capstone`)
 - `xed` (`bench-xed`)
 
-The fadec, Zydis, distorm, bddisasm, and XED candidates use Git submodules and generate Rust bindings with bindgen at build time. XED also requires its mbuild submodule and Python 3.9 or newer. Initialize all submodules; building requires Python 3, libclang for bindgen, and Clang/LLVM (`clang-cl` and `llvm-ar` on Windows) for the UEFI C libraries:
+The fadec, Zydis, distorm, bddisasm, Capstone, and XED candidates use Git submodules and generate Rust bindings with bindgen at build time. XED also requires its mbuild submodule and Python 3.9 or newer. Initialize all submodules; building requires Python 3, libclang for bindgen, and Clang/LLVM (`clang-cl` and `llvm-ar` on Windows) for the UEFI C libraries:
 
 ```sh
 git submodule update --init --recursive
