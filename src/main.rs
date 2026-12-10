@@ -5,13 +5,14 @@ extern crate alloc;
 
 mod timer;
 
-use alloc::vec::Vec;
+use alloc::{string::String, vec::Vec};
 use common::{
 	BS_TABLE, IMAGE_INFO, MMIO_BENCHMARK_PROTOCOL_GUID, MmioBenchItem, MmioBenchmarkProtocol, efi_init, handle_protocol, println,
 	shutdown,
 };
 use core::{
 	arch::x86_64::{__cpuid, _rdrand64_step},
+	fmt::Write,
 	mem::MaybeUninit,
 	ptr::null_mut,
 	slice,
@@ -20,12 +21,16 @@ use core::{
 use iced_x86::{Code, Encoder, Instruction, MemoryOperand, Register};
 use r_efi::{
 	efi::{BY_PROTOCOL, Boolean, Handle, Status, SystemTable},
-	protocols::device_path::{self, End, Media, TYPE_END, TYPE_MEDIA},
+	protocols::{
+		device_path::{self, End, Media, TYPE_END, TYPE_MEDIA},
+		file, simple_file_system,
+	},
 };
 use timer::BenchmarkTimer;
 
 const INSTRUCTION_BUFFER_SIZE: usize = 1 << 26;
 const GENERATED_FORM_COUNT: usize = 177;
+const RESULT_FILE_NAME: &str = "result.json";
 
 fn rdrand_u64() -> Option<u64>
 {
@@ -315,6 +320,58 @@ fn benchmark(protocol: &MmioBenchmarkProtocol, ins_buff: &[u8], instruction_leng
 	decoded_count
 }
 
+fn write_result_file(file_name: &str, content: &[u8]) -> Result<(), Status>
+{
+	// Obtain the simple file system protocol of the device hosting this image.
+	let fs: *mut simple_file_system::Protocol = unsafe {
+		let image = &*IMAGE_INFO.load(Ordering::Relaxed);
+		handle_protocol(image.device_handle, simple_file_system::PROTOCOL_GUID)?
+	};
+	let mut name: Vec<u16> = file_name.encode_utf16().chain(core::iter::once(0)).collect();
+	unsafe {
+		let mut volume: MaybeUninit<*mut file::Protocol> = MaybeUninit::uninit();
+		let status = ((*fs).open_volume)(fs, volume.as_mut_ptr());
+		if status.is_error()
+		{
+			return Err(status);
+		}
+		let volume = volume.assume_init();
+		// `open` never truncates, so delete the stale file first. A successful `delete` also closes the file.
+		let mut stale: *mut file::Protocol = null_mut();
+		if !((*volume).open)(volume, &mut stale, name.as_mut_ptr(), file::MODE_READ | file::MODE_WRITE, 0).is_error()
+		{
+			((*stale).delete)(stale);
+		}
+		let mut file_handle: MaybeUninit<*mut file::Protocol> = MaybeUninit::uninit();
+		let mut status = ((*volume).open)(
+			volume,
+			file_handle.as_mut_ptr(),
+			name.as_mut_ptr(),
+			file::MODE_READ | file::MODE_WRITE | file::MODE_CREATE,
+			file::ARCHIVE,
+		);
+		if status.is_error()
+		{
+			((*volume).close)(volume);
+			return Err(status);
+		}
+		let file_handle = file_handle.assume_init();
+		let mut length = content.len();
+		status = ((*file_handle).write)(file_handle, &mut length, content.as_ptr().cast_mut().cast());
+		let close_status = ((*file_handle).close)(file_handle);
+		((*volume).close)(volume);
+		if status.is_error()
+		{
+			return Err(status);
+		}
+		if close_status.is_error()
+		{
+			return Err(close_status);
+		}
+	}
+	Ok(())
+}
+
 #[unsafe(no_mangle)]
 extern "efiapi" fn efi_main(image_handle: Handle, system_table: *mut SystemTable) -> Status
 {
@@ -443,6 +500,7 @@ extern "efiapi" fn efi_main(image_handle: Handle, system_table: *mut SystemTable
 			shutdown();
 		}
 	};
+	let mut results: Vec<(String, usize, u128)> = Vec::new();
 	for protocol in benchmark_protocols
 	{
 		let protocol = unsafe { &*protocol };
@@ -471,6 +529,24 @@ extern "efiapi" fn efi_main(image_handle: Handle, system_table: *mut SystemTable
 			elapsed_nanoseconds / 1_000_000,
 			elapsed_nanoseconds / 1_000 % 1_000
 		);
+		results.push((String::from(name), decoded_count, elapsed_nanoseconds));
+	}
+	// Format the results into a JSON file and store it in the root directory of the UEFI image.
+	let mut json = String::new();
+	let _ = write!(json, "{{\"instruction_count\":{instruction_count},\"results\":{{");
+	for (index, (name, decoded_count, elapsed_nanoseconds)) in results.iter().enumerate()
+	{
+		let _ = write!(
+			json,
+			"{}\"{name}\":{{\"decoded\":{decoded_count},\"elapsed_nanoseconds\":{elapsed_nanoseconds}}}",
+			if index == 0 { "" } else { "," }
+		);
+	}
+	let _ = write!(json, "}}}}");
+	match write_result_file(RESULT_FILE_NAME, json.as_bytes())
+	{
+		Ok(()) => println!("Benchmark results are stored in the root directory of the UEFI image as {RESULT_FILE_NAME}."),
+		Err(error) => println!("Failed to store benchmark results in the UEFI image: {error}"),
 	}
 	shutdown();
 }

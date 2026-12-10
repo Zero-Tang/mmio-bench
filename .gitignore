@@ -2,3 +2,6 @@
 /target
 *.fd
 *.img
+result.json
+result.svg
+__pycache__/
