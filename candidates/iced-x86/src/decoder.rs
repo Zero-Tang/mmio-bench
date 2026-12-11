@@ -129,9 +129,9 @@ fn decode_instruction(bitness: u8, bytes: &[u8]) -> Option<DecodedInstruction>
 	let memory_width = u8::try_from(instruction.memory_size().size()).ok()?;
 	let operand_count = instruction.op_count() as usize;
 	let mut operands = [OperandKind::Other; 5];
-	for index in 0..operand_count
+	for (index, operand) in operands.iter_mut().take(operand_count).enumerate()
 	{
-		operands[index] = operand_kind(&instruction, index as u32, memory_width);
+		*operand = operand_kind(&instruction, index as u32, memory_width);
 	}
 
 	Some(DecodedInstruction {

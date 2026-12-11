@@ -250,7 +250,8 @@ fn load_driver(source_image: Handle, file_path: &str) -> Option<Handle>
 	// Locate the loaded image protocol.
 	let loaded_image = unsafe { &*IMAGE_INFO.load(Ordering::Relaxed) };
 	// Get Device Path Root
-	let root_path: *mut device_path::Protocol = handle_protocol(loaded_image.device_handle, device_path::PROTOCOL_GUID).unwrap();
+	let root_path: *mut device_path::Protocol =
+		unsafe { handle_protocol(loaded_image.device_handle, device_path::PROTOCOL_GUID) }.unwrap();
 	// Build Path.
 	let mut full_path_raw: Vec<u8> = Vec::new();
 	// Copy Root Device Path.
@@ -477,7 +478,7 @@ extern "efiapi" fn efi_main(image_handle: Handle, system_table: *mut SystemTable
 	let mut benchmark_protocols: Vec<*mut MmioBenchmarkProtocol> = Vec::with_capacity(protocol_handle_count);
 	for (index, handle) in unsafe { slice::from_raw_parts(protocol_handles, protocol_handle_count) }.iter().copied().enumerate()
 	{
-		match handle_protocol(handle, MMIO_BENCHMARK_PROTOCOL_GUID)
+		match unsafe { handle_protocol(handle, MMIO_BENCHMARK_PROTOCOL_GUID) }
 		{
 			Ok(protocol) => benchmark_protocols.push(protocol),
 			Err(error) =>

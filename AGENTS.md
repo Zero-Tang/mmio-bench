@@ -17,6 +17,7 @@ At the repository root, the following commands are available:
 - **Test**:
 	* For Windows, it must be run in WSL2: `wsl -- python3 run.py`
 	* For Linux: `python3 run.py`
+- **Clippy**: `cargo clippy --all --target x86_64-unknown-uefi` (No errors, no warnings)
 - **Reformat**: `cargo fmt` (Must be done before completing the reply).
 
 If the environment is Linux, you might need to invoke `python3` instead of `python`.

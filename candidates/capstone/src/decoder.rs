@@ -59,17 +59,17 @@ fn operand_width(operand: &crate::bindings::cs_x86_op) -> Option<u8>
 
 fn is_memory(operand: &crate::bindings::cs_x86_op) -> bool
 {
-	operand.type_ as u32 == X86_OP_MEM as u32
+	operand.type_ == X86_OP_MEM
 }
 
 fn register(operand: &crate::bindings::cs_x86_op) -> u32
 {
-	unsafe { operand.__bindgen_anon_1.reg as u32 }
+	unsafe { operand.__bindgen_anon_1.reg }
 }
 
 fn is_gp_register(operand: &crate::bindings::cs_x86_op) -> bool
 {
-	operand.type_ as u32 == X86_OP_REG as u32 && register_index(register(operand)).is_some()
+	operand.type_ == X86_OP_REG && register_index(register(operand)).is_some()
 }
 
 fn register_index(reg: u32) -> Option<u32>
@@ -131,7 +131,7 @@ fn mov_form(instruction: &crate::bindings::cs_x86) -> Option<u8>
 		}
 		return width_index(width).map(|index| MmioBenchItem::MOV_M8_R8 + index);
 	}
-	if is_memory(&operands[0]) && operands[1].type_ as u32 == X86_OP_IMM as u32
+	if is_memory(&operands[0]) && operands[1].type_ == X86_OP_IMM
 	{
 		return match (operand_width(&operands[0])?, immediate_width(instruction)?)
 		{
@@ -210,7 +210,7 @@ fn binary_form(opcode: u32, instruction: &crate::bindings::cs_x86) -> Option<u8>
 		}
 		4 + width_index(width)?
 	}
-	else if is_memory(&operands[0]) && operands[1].type_ as u32 == X86_OP_IMM as u32
+	else if is_memory(&operands[0]) && operands[1].type_ == X86_OP_IMM
 	{
 		match (operand_width(&operands[0])?, immediate_width(instruction)?)
 		{

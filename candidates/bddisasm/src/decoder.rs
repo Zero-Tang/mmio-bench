@@ -14,12 +14,12 @@ fn operand_width(operand: &crate::bindings::ND_OPERAND) -> Option<u8>
 
 fn is_memory(operand: &crate::bindings::ND_OPERAND) -> bool
 {
-	operand.Type() as u32 == ND_OP_MEM as u32
+	operand.Type() as u32 == ND_OP_MEM
 }
 
 fn is_gp_register(operand: &crate::bindings::ND_OPERAND) -> bool
 {
-	operand.Type() as u32 == ND_OP_REG as u32 && unsafe { operand.Info.Register.Type as u32 == ND_REG_GPR as u32 }
+	operand.Type() as u32 == ND_OP_REG && unsafe { operand.Info.Register.Type == ND_REG_GPR }
 }
 
 fn register_index(index: u32) -> u32
@@ -41,7 +41,7 @@ fn width_index(width: u8) -> Option<u8>
 
 fn immediate_width(operand: &crate::bindings::ND_OPERAND) -> Option<u8>
 {
-	if operand.Type() as u32 != ND_OP_IMM as u32
+	if operand.Type() as u32 != ND_OP_IMM
 	{
 		return None;
 	}
@@ -105,39 +105,39 @@ fn extension_form(operands: &[crate::bindings::ND_OPERAND; MAX_OPERANDS], sign_e
 
 fn binary_base(instruction: u32) -> Option<u8>
 {
-	if instruction == ND_INS_ADD as u32
+	if instruction == ND_INS_ADD
 	{
 		Some(MmioBenchItem::ADD_R8_M8)
 	}
-	else if instruction == ND_INS_ADC as u32
+	else if instruction == ND_INS_ADC
 	{
 		Some(MmioBenchItem::ADC_R8_M8)
 	}
-	else if instruction == ND_INS_SUB as u32
+	else if instruction == ND_INS_SUB
 	{
 		Some(MmioBenchItem::SUB_R8_M8)
 	}
-	else if instruction == ND_INS_SBB as u32
+	else if instruction == ND_INS_SBB
 	{
 		Some(MmioBenchItem::SBB_R8_M8)
 	}
-	else if instruction == ND_INS_AND as u32
+	else if instruction == ND_INS_AND
 	{
 		Some(MmioBenchItem::AND_R8_M8)
 	}
-	else if instruction == ND_INS_OR as u32
+	else if instruction == ND_INS_OR
 	{
 		Some(MmioBenchItem::OR_R8_M8)
 	}
-	else if instruction == ND_INS_XOR as u32
+	else if instruction == ND_INS_XOR
 	{
 		Some(MmioBenchItem::XOR_R8_M8)
 	}
-	else if instruction == ND_INS_CMP as u32
+	else if instruction == ND_INS_CMP
 	{
 		Some(MmioBenchItem::CMP_R8_M8)
 	}
-	else if instruction == ND_INS_TEST as u32
+	else if instruction == ND_INS_TEST
 	{
 		Some(MmioBenchItem::TEST_R8_M8)
 	}
@@ -195,19 +195,19 @@ fn unary_form(instruction: u32, operands: &[crate::bindings::ND_OPERAND; MAX_OPE
 	{
 		return None;
 	}
-	let base = if instruction == ND_INS_INC as u32
+	let base = if instruction == ND_INS_INC
 	{
 		MmioBenchItem::INC_M8
 	}
-	else if instruction == ND_INS_DEC as u32
+	else if instruction == ND_INS_DEC
 	{
 		MmioBenchItem::DEC_M8
 	}
-	else if instruction == ND_INS_NEG as u32
+	else if instruction == ND_INS_NEG
 	{
 		MmioBenchItem::NEG_M8
 	}
-	else if instruction == ND_INS_NOT as u32
+	else if instruction == ND_INS_NOT
 	{
 		MmioBenchItem::NOT_M8
 	}
@@ -225,20 +225,20 @@ fn classify(instruction: &INSTRUX) -> Option<u8>
 		return None;
 	}
 	let operands = &instruction.Operands;
-	let opcode = instruction.Instruction as u32;
-	if opcode == ND_INS_MOV as u32
+	let opcode = instruction.Instruction;
+	if opcode == ND_INS_MOV
 	{
 		return mov_form(operands);
 	}
-	if opcode == ND_INS_MOVZX as u32
+	if opcode == ND_INS_MOVZX
 	{
 		return extension_form(operands, false);
 	}
-	if opcode == ND_INS_MOVSX as u32 || opcode == ND_INS_MOVSXD as u32
+	if opcode == ND_INS_MOVSX || opcode == ND_INS_MOVSXD
 	{
 		return extension_form(operands, true);
 	}
-	if opcode == ND_INS_XCHG as u32
+	if opcode == ND_INS_XCHG
 	{
 		let (register_index, offset) = if is_gp_register(&operands[0]) && is_memory(&operands[1])
 		{
@@ -259,7 +259,7 @@ fn classify(instruction: &INSTRUX) -> Option<u8>
 		}
 		return MmioBenchItem::XCHG_R8_M8.checked_add(offset + width_index(width)?);
 	}
-	if opcode == ND_INS_CMPXCHG as u32
+	if opcode == ND_INS_CMPXCHG
 	{
 		if !is_memory(&operands[0]) || !is_gp_register(&operands[1])
 		{
@@ -272,11 +272,11 @@ fn classify(instruction: &INSTRUX) -> Option<u8>
 		}
 		return MmioBenchItem::CMPXCHG_M8_R8.checked_add(width_index(width)?);
 	}
-	if opcode == ND_INS_CMPXCHG8B as u32 && is_memory(&operands[0]) && operand_width(&operands[0])? == 8
+	if opcode == ND_INS_CMPXCHG8B && is_memory(&operands[0]) && operand_width(&operands[0])? == 8
 	{
 		return Some(MmioBenchItem::CMPXCHG8B_M64);
 	}
-	if opcode == ND_INS_CMPXCHG16B as u32 && is_memory(&operands[0]) && operand_width(&operands[0])? == 16
+	if opcode == ND_INS_CMPXCHG16B && is_memory(&operands[0]) && operand_width(&operands[0])? == 16
 	{
 		return Some(MmioBenchItem::CMPXCHG16B_M128);
 	}

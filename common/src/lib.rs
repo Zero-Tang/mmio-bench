@@ -433,7 +433,9 @@ macro_rules! println
 	}
 }
 
-pub fn handle_protocol<T>(handle: Handle, mut guid: Guid) -> Result<*mut T, Status>
+/// ## Safety
+/// You must ensure the `handle` is a valid UEFI handle in memory.
+pub unsafe fn handle_protocol<T>(handle: Handle, mut guid: Guid) -> Result<*mut T, Status>
 {
 	let bs = unsafe { &*BS_TABLE.load(Ordering::Relaxed) };
 	let mut protocol: MaybeUninit<*mut T> = MaybeUninit::uninit();
@@ -441,6 +443,9 @@ pub fn handle_protocol<T>(handle: Handle, mut guid: Guid) -> Result<*mut T, Stat
 	if st.is_error() { Err(st) } else { Ok(unsafe { protocol.assume_init() }) }
 }
 
+/// ## Safety
+/// You must ensure `protocol` points to a live [`MmioBenchmarkProtocol`] that remains valid and
+/// `handle` points to a valid UEFI handle in memory.
 pub unsafe fn install_protocol(protocol: *mut MmioBenchmarkProtocol, handle: *mut Handle) -> Status
 {
 	let mut guid = MMIO_BENCHMARK_PROTOCOL_GUID;

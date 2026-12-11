@@ -15,17 +15,17 @@ fn operand_size(instr: &FdInstr, index: usize) -> u8
 fn is_memory(instr: &FdInstr, index: usize) -> bool
 {
 	let kind = operand_type(instr, index);
-	kind == FD_OT_MEM as u32 || kind == FD_OT_MEMBCST as u32
+	kind == FD_OT_MEM || kind == FD_OT_MEMBCST
 }
 
 fn is_gp_register(instr: &FdInstr, index: usize) -> bool
 {
-	if operand_type(instr, index) != FD_OT_REG as u32
+	if operand_type(instr, index) != FD_OT_REG
 	{
 		return false;
 	}
 	let kind = instr.operands[index].misc as u32;
-	kind == FD_RT_GPL as u32 || kind == FD_RT_GPH as u32
+	kind == FD_RT_GPL || kind == FD_RT_GPH
 }
 
 fn width_index(width: u8) -> Option<u8>
@@ -70,7 +70,7 @@ fn has_rex_w(bytes: &[u8]) -> bool
 fn immediate_width(instr: &FdInstr, index: usize, bytes: &[u8]) -> u8
 {
 	let width = operand_size(instr, index);
-	if operand_type(instr, index) != FD_OT_IMM as u32 || !is_memory(instr, 0) || operand_size(instr, 0) != 8
+	if operand_type(instr, index) != FD_OT_IMM || !is_memory(instr, 0) || operand_size(instr, 0) != 8
 	{
 		return width;
 	}
@@ -98,7 +98,7 @@ fn mov_form(instr: &FdInstr, bytes: &[u8]) -> Option<u8>
 		}
 		return width_index(width).map(|index| MmioBenchItem::MOV_M8_R8 + index);
 	}
-	if is_memory(instr, 0) && operand_type(instr, 1) == FD_OT_IMM as u32
+	if is_memory(instr, 0) && operand_type(instr, 1) == FD_OT_IMM
 	{
 		return match (operand_size(instr, 0), immediate_width(instr, 1, bytes))
 		{
@@ -142,15 +142,15 @@ fn binary_group(instr: &FdInstr) -> Option<u8>
 	let kind = instr.type_ as u32;
 	match kind
 	{
-		kind if kind == crate::bindings::FDI_ADD as u32 => Some(MmioBenchItem::ADD_R8_M8),
-		kind if kind == crate::bindings::FDI_ADC as u32 => Some(MmioBenchItem::ADC_R8_M8),
-		kind if kind == crate::bindings::FDI_SUB as u32 => Some(MmioBenchItem::SUB_R8_M8),
-		kind if kind == crate::bindings::FDI_SBB as u32 => Some(MmioBenchItem::SBB_R8_M8),
-		kind if kind == crate::bindings::FDI_AND as u32 => Some(MmioBenchItem::AND_R8_M8),
-		kind if kind == crate::bindings::FDI_OR as u32 => Some(MmioBenchItem::OR_R8_M8),
-		kind if kind == crate::bindings::FDI_XOR as u32 => Some(MmioBenchItem::XOR_R8_M8),
-		kind if kind == crate::bindings::FDI_CMP as u32 => Some(MmioBenchItem::CMP_R8_M8),
-		kind if kind == crate::bindings::FDI_TEST as u32 => Some(MmioBenchItem::TEST_R8_M8),
+		kind if kind == crate::bindings::FDI_ADD => Some(MmioBenchItem::ADD_R8_M8),
+		kind if kind == crate::bindings::FDI_ADC => Some(MmioBenchItem::ADC_R8_M8),
+		kind if kind == crate::bindings::FDI_SUB => Some(MmioBenchItem::SUB_R8_M8),
+		kind if kind == crate::bindings::FDI_SBB => Some(MmioBenchItem::SBB_R8_M8),
+		kind if kind == crate::bindings::FDI_AND => Some(MmioBenchItem::AND_R8_M8),
+		kind if kind == crate::bindings::FDI_OR => Some(MmioBenchItem::OR_R8_M8),
+		kind if kind == crate::bindings::FDI_XOR => Some(MmioBenchItem::XOR_R8_M8),
+		kind if kind == crate::bindings::FDI_CMP => Some(MmioBenchItem::CMP_R8_M8),
+		kind if kind == crate::bindings::FDI_TEST => Some(MmioBenchItem::TEST_R8_M8),
 		_ => None,
 	}
 }
@@ -176,7 +176,7 @@ fn binary_form(instr: &FdInstr, bytes: &[u8]) -> Option<u8>
 		}
 		4 + width_index(width)?
 	}
-	else if is_memory(instr, 0) && operand_type(instr, 1) == FD_OT_IMM as u32
+	else if is_memory(instr, 0) && operand_type(instr, 1) == FD_OT_IMM
 	{
 		match (operand_size(instr, 0), immediate_width(instr, 1, bytes))
 		{
@@ -205,10 +205,10 @@ fn unary_form(instr: &FdInstr) -> Option<u8>
 	}
 	let base = match instr.type_ as u32
 	{
-		kind if kind == crate::bindings::FDI_INC as u32 => MmioBenchItem::INC_M8,
-		kind if kind == crate::bindings::FDI_DEC as u32 => MmioBenchItem::DEC_M8,
-		kind if kind == crate::bindings::FDI_NEG as u32 => MmioBenchItem::NEG_M8,
-		kind if kind == crate::bindings::FDI_NOT as u32 => MmioBenchItem::NOT_M8,
+		kind if kind == crate::bindings::FDI_INC => MmioBenchItem::INC_M8,
+		kind if kind == crate::bindings::FDI_DEC => MmioBenchItem::DEC_M8,
+		kind if kind == crate::bindings::FDI_NEG => MmioBenchItem::NEG_M8,
+		kind if kind == crate::bindings::FDI_NOT => MmioBenchItem::NOT_M8,
 		_ => return None,
 	};
 	base.checked_add(width_index(operand_size(instr, 0))?)
@@ -217,19 +217,19 @@ fn unary_form(instr: &FdInstr) -> Option<u8>
 fn classify(instr: &FdInstr, bytes: &[u8]) -> Option<u8>
 {
 	let kind = instr.type_ as u32;
-	if kind == crate::bindings::FDI_MOV as u32
+	if kind == crate::bindings::FDI_MOV
 	{
 		return mov_form(instr, bytes);
 	}
-	if kind == crate::bindings::FDI_MOVZX as u32
+	if kind == crate::bindings::FDI_MOVZX
 	{
 		return extension_form(instr, false);
 	}
-	if kind == crate::bindings::FDI_MOVSX as u32
+	if kind == crate::bindings::FDI_MOVSX
 	{
 		return extension_form(instr, true);
 	}
-	if kind == crate::bindings::FDI_XCHG as u32
+	if kind == crate::bindings::FDI_XCHG
 	{
 		let (reg_index, offset) = if is_gp_register(instr, 0) && is_memory(instr, 1)
 		{
@@ -250,7 +250,7 @@ fn classify(instr: &FdInstr, bytes: &[u8]) -> Option<u8>
 		}
 		return MmioBenchItem::XCHG_R8_M8.checked_add(offset + width_index(width)?);
 	}
-	if kind == crate::bindings::FDI_CMPXCHG as u32
+	if kind == crate::bindings::FDI_CMPXCHG
 	{
 		if !is_memory(instr, 0) || !is_gp_register(instr, 1) || operand_size(instr, 0) != operand_size(instr, 1)
 		{
@@ -258,7 +258,7 @@ fn classify(instr: &FdInstr, bytes: &[u8]) -> Option<u8>
 		}
 		return MmioBenchItem::CMPXCHG_M8_R8.checked_add(width_index(operand_size(instr, 0))?);
 	}
-	if kind == crate::bindings::FDI_CMPXCHGD as u32 && is_memory(instr, 0)
+	if kind == crate::bindings::FDI_CMPXCHGD && is_memory(instr, 0)
 	{
 		return Some(if has_rex_w(bytes) { MmioBenchItem::CMPXCHG16B_M128 } else { MmioBenchItem::CMPXCHG8B_M64 });
 	}

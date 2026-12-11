@@ -122,11 +122,9 @@ fn find_hpet_table(system_table: &SystemTable) -> Result<*const u8, TimerError>
 		}
 		let rsdp = table.vendor_table.cast::<u8>();
 		if let Some((root_address, is_xsdt)) = unsafe { root_table_address(rsdp) }
+			&& let Some(hpet_table) = unsafe { find_hpet_in_root(root_address, is_xsdt) }
 		{
-			if let Some(hpet_table) = unsafe { find_hpet_in_root(root_address, is_xsdt) }
-			{
-				return Ok(hpet_table);
-			}
+			return Ok(hpet_table);
 		}
 	}
 	Err(TimerError::HpetTableNotFound)
@@ -172,7 +170,7 @@ unsafe fn find_hpet_in_root(root_address: u64, is_xsdt: bool) -> Option<*const u
 	}
 
 	let entry_size = if is_xsdt { 8 } else { 4 };
-	if (root_length - ACPI_HEADER_LENGTH) % entry_size != 0
+	if !(root_length - ACPI_HEADER_LENGTH).is_multiple_of(entry_size)
 	{
 		return None;
 	}

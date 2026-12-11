@@ -15,36 +15,36 @@ fn operand_width(operand: &_Operand) -> Option<u8>
 fn is_memory(operand: &_Operand) -> bool
 {
 	let kind = operand.type_ as u32;
-	kind == O_DISP as u32 || kind == O_SMEM as u32 || kind == O_MEM as u32
+	kind == O_DISP || kind == O_SMEM || kind == O_MEM
 }
 
 fn is_gp_register(operand: &_Operand) -> bool
 {
-	operand.type_ as u32 == O_REG as u32 && u32::from(operand.index) < SREGS_BASE as u32
+	operand.type_ as u32 == O_REG && u32::from(operand.index) < SREGS_BASE
 }
 
 fn register_index(index: u8) -> u32
 {
 	let index = u32::from(index);
-	let (base, count) = if index < REGS32_BASE as u32
+	let (base, count) = if index < REGS32_BASE
 	{
-		(REGS64_BASE as u32, 16)
+		(REGS64_BASE, 16)
 	}
-	else if index < REGS16_BASE as u32
+	else if index < REGS16_BASE
 	{
-		(REGS32_BASE as u32, 16)
+		(REGS32_BASE, 16)
 	}
-	else if index < REGS8_BASE as u32
+	else if index < REGS8_BASE
 	{
-		(REGS16_BASE as u32, 16)
+		(REGS16_BASE, 16)
 	}
-	else if index < REGS8_REX_BASE as u32
+	else if index < REGS8_REX_BASE
 	{
-		(REGS8_BASE as u32, 16)
+		(REGS8_BASE, 16)
 	}
 	else
 	{
-		(REGS8_REX_BASE as u32, SREGS_BASE as u32 - REGS8_REX_BASE as u32)
+		(REGS8_REX_BASE, SREGS_BASE - REGS8_REX_BASE)
 	};
 	if index < base + count { index - base } else { 0 }
 }
@@ -63,7 +63,7 @@ fn width_index(width: u8) -> Option<u8>
 
 fn immediate_width(operand: &_Operand) -> Option<u8>
 {
-	if operand.type_ as u32 != O_IMM as u32
+	if operand.type_ as u32 != O_IMM
 	{
 		return None;
 	}
@@ -128,39 +128,39 @@ fn extension_form(operands: &[_Operand; MAX_OPERANDS], sign_extend: bool) -> Opt
 fn binary_base(opcode: u16) -> Option<u8>
 {
 	let opcode = u32::from(opcode);
-	if opcode == I_ADD as u32
+	if opcode == I_ADD
 	{
 		Some(MmioBenchItem::ADD_R8_M8)
 	}
-	else if opcode == I_ADC as u32
+	else if opcode == I_ADC
 	{
 		Some(MmioBenchItem::ADC_R8_M8)
 	}
-	else if opcode == I_SUB as u32
+	else if opcode == I_SUB
 	{
 		Some(MmioBenchItem::SUB_R8_M8)
 	}
-	else if opcode == I_SBB as u32
+	else if opcode == I_SBB
 	{
 		Some(MmioBenchItem::SBB_R8_M8)
 	}
-	else if opcode == I_AND as u32
+	else if opcode == I_AND
 	{
 		Some(MmioBenchItem::AND_R8_M8)
 	}
-	else if opcode == I_OR as u32
+	else if opcode == I_OR
 	{
 		Some(MmioBenchItem::OR_R8_M8)
 	}
-	else if opcode == I_XOR as u32
+	else if opcode == I_XOR
 	{
 		Some(MmioBenchItem::XOR_R8_M8)
 	}
-	else if opcode == I_CMP as u32
+	else if opcode == I_CMP
 	{
 		Some(MmioBenchItem::CMP_R8_M8)
 	}
-	else if opcode == I_TEST as u32
+	else if opcode == I_TEST
 	{
 		Some(MmioBenchItem::TEST_R8_M8)
 	}
@@ -218,19 +218,19 @@ fn unary_form(opcode: u16, operands: &[_Operand; MAX_OPERANDS]) -> Option<u8>
 	{
 		return None;
 	}
-	let base = if opcode as u32 == I_INC as u32
+	let base = if opcode as u32 == I_INC
 	{
 		MmioBenchItem::INC_M8
 	}
-	else if opcode as u32 == I_DEC as u32
+	else if opcode as u32 == I_DEC
 	{
 		MmioBenchItem::DEC_M8
 	}
-	else if opcode as u32 == I_NEG as u32
+	else if opcode as u32 == I_NEG
 	{
 		MmioBenchItem::NEG_M8
 	}
-	else if opcode as u32 == I_NOT as u32
+	else if opcode as u32 == I_NOT
 	{
 		MmioBenchItem::NOT_M8
 	}
@@ -249,23 +249,23 @@ fn classify(instr: &_DInst) -> Option<u8>
 	}
 	let operands = &instr.ops;
 	let opcode = u32::from(instr.opcode);
-	if opcode == I_MOV as u32
+	if opcode == I_MOV
 	{
 		return mov_form(operands);
 	}
-	if opcode == I_MOVZX as u32
+	if opcode == I_MOVZX
 	{
 		return extension_form(operands, false);
 	}
-	if opcode == I_MOVSX as u32
+	if opcode == I_MOVSX
 	{
 		return extension_form(operands, true);
 	}
-	if opcode == I_MOVSXD as u32
+	if opcode == I_MOVSXD
 	{
 		return extension_form(operands, true);
 	}
-	if opcode == I_XCHG as u32
+	if opcode == I_XCHG
 	{
 		let (register_index, offset) = if is_gp_register(&operands[0]) && is_memory(&operands[1])
 		{
@@ -286,7 +286,7 @@ fn classify(instr: &_DInst) -> Option<u8>
 		}
 		return MmioBenchItem::XCHG_R8_M8.checked_add(offset + width_index(width)?);
 	}
-	if opcode == I_CMPXCHG as u32
+	if opcode == I_CMPXCHG
 	{
 		if !is_memory(&operands[0]) || !is_gp_register(&operands[1]) || operand_width(&operands[0])? != operand_width(&operands[1])?
 		{
@@ -294,11 +294,11 @@ fn classify(instr: &_DInst) -> Option<u8>
 		}
 		return MmioBenchItem::CMPXCHG_M8_R8.checked_add(width_index(operand_width(&operands[0])?)?);
 	}
-	if opcode == I_CMPXCHG8B as u32 && is_memory(&operands[0]) && operand_width(&operands[0])? == 8
+	if opcode == I_CMPXCHG8B && is_memory(&operands[0]) && operand_width(&operands[0])? == 8
 	{
 		return Some(MmioBenchItem::CMPXCHG8B_M64);
 	}
-	if opcode == I_CMPXCHG16B as u32 && is_memory(&operands[0]) && operand_width(&operands[0])? == 16
+	if opcode == I_CMPXCHG16B && is_memory(&operands[0]) && operand_width(&operands[0])? == 16
 	{
 		return Some(MmioBenchItem::CMPXCHG16B_M128);
 	}

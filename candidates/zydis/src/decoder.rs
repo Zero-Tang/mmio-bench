@@ -38,7 +38,7 @@ pub fn init() -> Result<(), u32>
 
 fn is_memory(operand: &ZydisDecodedOperand) -> bool
 {
-	operand.type_ as u32 == ZYDIS_OPERAND_TYPE_MEMORY as u32
+	operand.type_ == ZYDIS_OPERAND_TYPE_MEMORY
 }
 
 fn operand_width(operand: &ZydisDecodedOperand) -> Option<u8>
@@ -53,25 +53,25 @@ fn register(operand: &ZydisDecodedOperand) -> ZydisRegister
 
 fn is_gp_register(operand: &ZydisDecodedOperand) -> bool
 {
-	if operand.type_ as u32 != ZYDIS_OPERAND_TYPE_REGISTER as u32
+	if operand.type_ != ZYDIS_OPERAND_TYPE_REGISTER
 	{
 		return false;
 	}
 	let class: ZydisRegisterClass = unsafe { ZydisRegisterGetClass(register(operand)) };
-	class as u32 == ZYDIS_REGCLASS_GPR8 as u32
-		|| class as u32 == ZYDIS_REGCLASS_GPR16 as u32
-		|| class as u32 == ZYDIS_REGCLASS_GPR32 as u32
-		|| class as u32 == ZYDIS_REGCLASS_GPR64 as u32
+	class as u32 == ZYDIS_REGCLASS_GPR8
+		|| class as u32 == ZYDIS_REGCLASS_GPR16
+		|| class as u32 == ZYDIS_REGCLASS_GPR32
+		|| class as u32 == ZYDIS_REGCLASS_GPR64
 }
 
 fn immediate_width(operand: &ZydisDecodedOperand) -> Option<u8>
 {
-	if operand.type_ as u32 != ZYDIS_OPERAND_TYPE_IMMEDIATE as u32
+	if operand.type_ != ZYDIS_OPERAND_TYPE_IMMEDIATE
 	{
 		return None;
 	}
 	let size = unsafe { operand.__bindgen_anon_1.imm.size };
-	u8::try_from(size / 8).ok()
+	Some(size / 8)
 }
 
 fn width_index(width: u8) -> Option<u8>

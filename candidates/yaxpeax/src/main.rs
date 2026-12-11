@@ -8,7 +8,7 @@ use core::ptr::null_mut;
 use common::{MmioBenchItem, MmioBenchmarkProtocol, efi_init, install_protocol, println};
 use r_efi::efi::{Handle, Status, SystemTable};
 
-const BENCH_NAME: &'static str = "yaxpeax";
+const BENCH_NAME: &str = "yaxpeax";
 
 unsafe extern "efiapi" fn decode(bench_item: *mut MmioBenchItem, insn: *const u8, len: usize)
 {
