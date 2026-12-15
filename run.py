@@ -4,10 +4,28 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+
+# Common EDK2 OVMF firmware locations; the first pair that exists wins.
+OVMF_CANDIDATES=[
+    ("/usr/local/share/qemu/edk2-x86_64-code.fd","/usr/local/share/qemu/edk2-i386-vars.fd"),
+    ("/usr/share/OVMF/OVMF_CODE_4M.fd","/usr/share/OVMF/OVMF_VARS_4M.fd"),
+    ("/usr/share/OVMF/OVMF_CODE.fd","/usr/share/OVMF/OVMF_VARS.fd"),
+    ("/usr/share/qemu/edk2-x86_64-code.fd","/usr/share/qemu/edk2-i386-vars.fd"),
+]
+
+def kvm_usable()->bool:
+    # /dev/kvm can exist yet still be inaccessible (e.g. permission denied on GitHub-hosted CI runners).
+    try:
+        os.close(os.open("/dev/kvm",os.O_RDWR))
+        return True
+    except OSError:
+        return False
+
 
 def make_result_histogram(results:dict,path:str)->None:
     # Sort decoders by elapsed time; the fastest one ranks first.
@@ -39,15 +57,25 @@ def make_result_histogram(results:dict,path:str)->None:
     plt.close(fig)
 
 if __name__=="__main__":
+    code_fd,vars_fd=next(((code,vars_tpl) for code,vars_tpl in OVMF_CANDIDATES if os.path.exists(code) and os.path.exists(vars_tpl)),OVMF_CANDIDATES[0])
+    # KVM is not always available (e.g. GitHub-hosted CI runners); fall back to the TCG emulator.
+    if kvm_usable():
+        print("Using KVM hardware acceleration.")
+        machine="q35,accel=kvm,smm=off"
+        cpu="host,hypervisor=off"
+    else:
+        print("/dev/kvm unusable; falling back to TCG emulation (the run will take much longer).")
+        machine="q35,accel=tcg,smm=off"
+        cpu="max,hypervisor=off"
     if not os.path.exists("edk2-i386-vars.fd"):
-        shutil.copyfile("/usr/local/share/qemu/edk2-i386-vars.fd","./edk2-i386-vars.fd")
+        shutil.copyfile(vars_fd,"./edk2-i386-vars.fd")
     subprocess.call([
         "qemu-system-x86_64",
-        "-machine","q35,accel=kvm,smm=off",
-        "-drive","format=raw,file=/usr/local/share/qemu/edk2-x86_64-code.fd,if=pflash,unit=0,readonly=on",
+        "-machine",machine,
+        "-drive","format=raw,file={},if=pflash,unit=0,readonly=on".format(code_fd),
         "-drive","format=raw,file=edk2-i386-vars.fd,if=pflash,unit=1,readonly=off",
         "-drive","format=raw,file=bench.img",
-        "-cpu","host,hypervisor=off",
+        "-cpu",cpu,
         "-m","2G",
         "-nographic"
     ])
@@ -61,3 +89,4 @@ if __name__=="__main__":
         print("Histogram stored in result.svg.")
     else:
         print("Failed to extract result.json from bench.img!")
+        sys.exit(1)
