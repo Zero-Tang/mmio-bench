@@ -1,0 +1,54 @@
+name: Setup Toolchain
+description: >-
+  Installs the Rust UEFI toolchain, Python, and the Clang/LLVM tools
+  (clang-cl, llvm-ar, libclang) required by the decoder build scripts.
+
+runs:
+  using: composite
+  steps:
+    - name: Install Rust toolchain
+      uses: dtolnay/rust-toolchain@nightly
+      with:
+        targets: x86_64-unknown-uefi
+        components: clippy, rustfmt
+
+    - name: Cache cargo dependencies
+      uses: Swatinem/rust-cache@v2
+
+    - name: Install Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    - name: Install Clang/LLVM and libclang (Linux)
+      if: runner.os == 'Linux'
+      shell: bash
+      run: sudo apt-get update && sudo apt-get install -y clang llvm libclang-dev
+
+    - name: Setup MSVC Developer Environment
+      if: runner.os == 'Windows'
+      uses: ilammy/msvc-dev-cmd@v1
+
+    - name: Add Visual Studio LLVM tools to PATH (Windows)
+      if: runner.os == 'Windows'
+      shell: bash
+      run: |
+        llvm_bin="${VCINSTALLDIR}/Tools/Llvm/x64/bin"
+        if [ ! -d "$llvm_bin" ]; then
+          echo "::error::Visual Studio LLVM directory not found: $llvm_bin"
+          exit 1
+        fi
+        echo "Adding $llvm_bin to PATH"
+        echo "\"$llvm_bin\"" >> "$GITHUB_PATH"
+
+    - name: Check tool availability
+      shell: bash
+      run: |
+        rustc --version
+        cargo --version
+        for tool in clang clang-cl llvm-ar; do
+          command -v "$tool" > /dev/null || { echo "::error::$tool not found on PATH"; exit 1; }
+        done
+        clang --version
+        llvm-ar --version
+        python3 --version || python --version

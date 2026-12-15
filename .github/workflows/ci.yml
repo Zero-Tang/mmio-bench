@@ -1,0 +1,113 @@
+name: CI
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows:
+    name: Build (Windows)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup toolchain
+        uses: ./.github/actions/setup-toolchain
+
+      - name: Build
+        run: cargo build --workspace --target x86_64-unknown-uefi --release
+
+  build-ubuntu:
+    name: Build (Ubuntu)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup toolchain
+        uses: ./.github/actions/setup-toolchain
+
+      - name: Build
+        run: cargo build --workspace --target x86_64-unknown-uefi --release
+
+  cargo-suite:
+    name: Cargo Check Suite
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup toolchain
+        uses: ./.github/actions/setup-toolchain
+
+      - name: Check formatting
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --all --target x86_64-unknown-uefi -- -D warnings
+
+      - name: Audit dependencies
+        run: |
+          cargo install cargo-audit --locked
+          cargo audit
+
+  test-qemu:
+    name: Test QEMU Run
+    runs-on: ubuntu-latest
+    needs: build-ubuntu
+    steps:
+      - name: Checkout with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup toolchain
+        uses: ./.github/actions/setup-toolchain
+
+      - name: Install QEMU, OVMF firmware and mtools
+        run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 ovmf mtools
+
+      - name: Grant KVM device access to the runner user
+        run: |
+          ls -l /dev/kvm || true
+          sudo chmod 666 /dev/kvm || echo "::notice::/dev/kvm not chmod-able; run.py will fall back to TCG."
+
+      - name: Install matplotlib
+        run: python3 -m pip install --quiet matplotlib
+
+      - name: Build benchmark image
+        run: python3 make.py
+
+      - name: Run benchmark in QEMU
+        run: timeout --foreground 3600 python3 run.py
+
+      - name: Verify result files
+        run: |
+          test -s result.json
+          test -s result.svg
+          grep -qi "<svg" result.svg
+
+      - name: Upload benchmark results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qemu-benchmark-results
+          path: |
+            result.json
+            result.svg
+          if-no-files-found: warn
