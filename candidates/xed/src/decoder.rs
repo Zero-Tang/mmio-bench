@@ -19,7 +19,7 @@ pub fn init()
 fn operand_width(operand: &crate::bindings::xed_bench_operand_t) -> Option<u8>
 {
 	let width = u8::try_from(operand.width / 8).ok()?;
-	(operand.width % 8 == 0).then_some(width)
+	width.is_multiple_of(8).then_some(width)
 }
 
 fn is_memory(operand: &crate::bindings::xed_bench_operand_t) -> bool
